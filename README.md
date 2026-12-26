@@ -2,7 +2,7 @@
 
 A simple, fast calculator built with HTML, CSS and JavaScript.
 
-**Live demo:** https://YOUR-USERNAME.github.io/smart-calculator/
+**Live demo:** https://aadiraj1908.github.io/smart-calculator/
 
 ## Features
 - Dark and light theme
