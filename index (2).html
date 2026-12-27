@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Free calculator with dark and light theme, keyboard support and history.">
+<title>Smart Calculator</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --btn:#334155; --op:#6366f1; --eq:#22c55e; --del:#ef4444; }
+  body.light { --bg:#e2e8f0; --card:#ffffff; --text:#0f172a; --btn:#f1f5f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; justify-content:center; align-items:center; padding:16px;
+         font-family:system-ui, Arial, sans-serif; background:var(--bg); color:var(--text); }
+  .calc { width:100%; max-width:340px; background:var(--card); padding:20px; border-radius:24px; box-shadow:0 20px 50px rgba(0,0,0,.3); }
+  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  h1 { font-size:18px; margin:0; }
+  #history { height:66px; overflow-y:auto; text-align:right; font-size:14px; opacity:.6; }
+  #display { width:100%; border:0; background:transparent; color:var(--text); font-size:40px; text-align:right; padding:8px 0 16px; }
+  .buttons { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  button { font-size:22px; padding:16px 0; border:0; border-radius:14px; background:var(--btn); color:var(--text); cursor:pointer; }
+  button:hover { filter:brightness(1.15); }
+  button:active { transform:scale(.95); }
+  .op { background:var(--op); color:#fff; }
+  .eq { background:var(--eq); color:#fff; }
+  .del { background:var(--del); color:#fff; }
+  #theme { font-size:18px; padding:6px 10px; }
+</style>
+</head>
+<body>
+<main class="calc">
+  <div class="top">
+    <h1>Smart Calculator</h1>
+    <button id="theme" aria-label="Change theme">🌓</button>
+  </div>
+  <div id="history"></div>
+  <input id="display" readonly placeholder="0" aria-label="Display">
+  <div class="buttons">
+    <button class="del" data-key="Escape">AC</button>
+    <button class="del" data-key="Backspace">⌫</button>
+    <button class="op" data-key="%">mod</button>
+    <button class="op" data-key="/">÷</button>
+    <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
+    <button class="op" data-key="*">×</button>
+    <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
+    <button class="op" data-key="-">−</button>
+    <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
+    <button class="op" data-key="+">+</button>
+    <button data-key="00">00</button><button data-key="0">0</button><button data-key=".">.</button>
+    <button class="eq" data-key="Enter">=</button>
+  </div>
+</main>
+<script>
+  const display = document.getElementById('display');
+  const historyBox = document.getElementById('history');
+  let done = false; // true jab abhi jawab dikh raha ho
+
+  function add(value) {
+    const isOp = '+-*/%'.includes(value);
+    if (display.value === 'Error' || (done && !isOp)) display.value = '';
+    done = false;
+    let text = display.value;
+
+    if (isOp) {
+      // do operator ek saath na aayein (5*-3 allowed hai)
+      if (!(value === '-' && /[*\/%]$/.test(text))) text = text.replace(/[+\-*\/%]+$/, '');
+      if (text === '' && value !== '-') return;
+    }
+    // ek number mein ek hi point
+    if (value === '.' && /\.\d*$/.test(text)) return;
+
+    display.value = text + value;
+  }
+
+  function calculate() {
+    if (display.value === '' || display.value === 'Error') return;
+    const expression = display.value;
+    try {
+      // 007 jaise number ke aage ke zero hatao
+      const clean = expression.replace(/(^|[+\-*\/%])0+(?=\d)/g, '$1');
+      const result = eval(clean);
+      display.value = Number.isFinite(result) ? String(Number(result.toPrecision(12))) : 'Error';
+    } catch (e) {
+      display.value = 'Error';
+    }
+    done = true;
+    const line = document.createElement('div');
+    line.textContent = expression + ' = ' + display.value;
+    historyBox.appendChild(line);
+    historyBox.scrollTop = historyBox.scrollHeight;
+  }
+
+  function press(key) {
+    if (key === 'Enter' || key === '=') calculate();
+    else if (key === 'Escape') { display.value = ''; done = false; }
+    else if (key === 'Backspace') {
+      display.value = (done || display.value === 'Error') ? '' : display.value.slice(0, -1);
+      done = false;
+    }
+    else if (/^(00|[0-9.+\-*\/%])$/.test(key)) add(key);
+  }
+
+  document.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', () => press(b.dataset.key)));
+
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter' || e.key === '/') e.preventDefault();
+    press(e.key);
+  });
+
+  // theme yaad rakho
+  try { if (localStorage.getItem('theme') === 'light') document.body.classList.add('light'); } catch (e) {}
+  document.getElementById('theme').addEventListener('click', e => {
+    const light = document.body.classList.toggle('light');
+    try { localStorage.setItem('theme', light ? 'light' : 'dark'); } catch (err) {}
+    e.currentTarget.blur();
+  });
+</script>
+<script>
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
