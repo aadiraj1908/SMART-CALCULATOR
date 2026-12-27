@@ -32,11 +32,14 @@
   .tabs button { flex:1; font-size:16px; padding:10px 0; }
   .tabs button.on { background:var(--op); color:#fff; }
   [hidden] { display:none !important; }
-  #calcView, #convView, #histView { display:flex; flex-direction:column; }
+  #calcView, #convView, #histView, #ageView { display:flex; flex-direction:column; }
   #history { height:66px; }
   #history div, #saved div { padding:6px 0; cursor:pointer; overflow-wrap:anywhere; }
-  #convView label { font-size:14px; opacity:.7; margin:12px 0 4px; }
-  select, #from, #result { width:100%; font-size:22px; padding:12px; border:0; border-radius:12px; background:var(--btn); color:var(--text); }
+  #convView label, #ageView label { font-size:14px; opacity:.7; margin:12px 0 4px; }
+  select, #from, #result, #dob, #age { width:100%; font-size:22px; padding:12px; border:0; border-radius:12px; background:var(--btn); color:var(--text); }
+  #age { min-height:120px; white-space:pre-line; line-height:1.6; }
+  #dob { color-scheme:dark; }
+  body.light #dob { color-scheme:light; }
   #result { min-height:52px; overflow-wrap:anywhere; }
   .row { display:flex; gap:10px; margin-top:16px; }
   .row button { flex:1; font-size:18px; }
@@ -61,6 +64,7 @@
   <nav class="tabs">
     <button class="on" data-tab="calc">Calculator</button>
     <button data-tab="conv">Measure</button>
+    <button data-tab="age">Age</button>
     <button data-tab="hist">History</button>
   </nav>
   <section id="calcView">
@@ -88,6 +92,10 @@
     <label for="toUnit">To</label><select id="toUnit"></select>
     <label>Result</label><div id="result"></div>
     <div class="row"><button id="swap">⇅ Swap</button><button id="save" class="eq">Save</button></div>
+  </section>
+  <section id="ageView" hidden>
+    <label for="dob">Date of birth</label><input id="dob" type="date">
+    <label>Aapki umar</label><div id="age">Apni date of birth chuniye</div>
   </section>
   <section id="histView" hidden>
     <div id="saved"></div>
@@ -185,7 +193,7 @@
   };
 
   function openTab(name) {
-    for (const t of ['calc', 'conv', 'hist']) document.getElementById(t + 'View').hidden = t !== name;
+    for (const t of ['calc', 'conv', 'age', 'hist']) document.getElementById(t + 'View').hidden = t !== name;
     document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   }
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openTab(b.dataset.tab));
@@ -240,6 +248,34 @@
     $('save').textContent = 'Saved ✓';
     setTimeout(() => $('save').textContent = 'Save', 1000);
   };
+  // date of birth se umar
+  function addMonths(date, n) { // 31 tareekh wale mahine bhi sambhalo
+    const last = new Date(date.getFullYear(), date.getMonth() + n + 1, 0).getDate();
+    return new Date(date.getFullYear(), date.getMonth() + n, Math.min(date.getDate(), last));
+  }
+  const days = (a, b) => Math.round((b - a) / 86400000);
+
+  function ageText(dob, today) {
+    if (dob > today) return 'Sahi date chuniye';
+    let months = (today.getFullYear() - dob.getFullYear()) * 12 + today.getMonth() - dob.getMonth();
+    if (addMonths(dob, months) > today) months--;
+    const years = Math.floor(months / 12);
+    let next = addMonths(dob, years * 12);
+    if (next < today) next = addMonths(dob, (years + 1) * 12);
+    const left = days(today, next);
+    return years + ' saal ' + (months % 12) + ' mahine ' + days(addMonths(dob, months), today) + ' din\n' +
+      'Kul din: ' + days(dob, today) + '\n' +
+      (left === 0 && years > 0 ? 'Happy Birthday! 🎂' : 'Agla birthday: ' + (left || days(today, addMonths(dob, 12))) + ' din baad');
+  }
+
+  $('dob').oninput = () => {
+    const [y, m, d] = $('dob').value.split('-').map(Number);
+    const now = new Date();
+    $('age').textContent = y > 1900
+      ? ageText(new Date(y, m - 1, d), new Date(now.getFullYear(), now.getMonth(), now.getDate()))
+      : 'Apni date of birth chuniye';
+  };
+
   changeType();
   showHistory();
 
