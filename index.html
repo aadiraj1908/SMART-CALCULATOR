@@ -44,6 +44,13 @@
   .row { display:flex; gap:10px; margin-top:16px; }
   .row button { flex:1; font-size:18px; }
   #saved { max-height:360px; overflow-y:auto; }
+  #list { display:flex; flex-direction:column; gap:8px; }
+  #list button { display:flex; justify-content:space-between; font-size:18px; padding:14px 16px; text-align:left; }
+  #panel { display:flex; flex-direction:column; }
+  #back { align-self:flex-start; font-size:16px; padding:8px 14px; }
+  #title { margin:14px 0 0; font-size:20px; }
+  #note { font-size:12px; opacity:.7; margin-top:14px; }
+  #note a { color:inherit; }
   @media (max-width:600px) {
     body { padding:0; min-height:100dvh; align-items:stretch; }
     .calc { max-width:none; border-radius:0; box-shadow:none; display:flex; flex-direction:column; }
@@ -86,12 +93,18 @@
   </div>
   </section>
   <section id="convView" hidden>
-    <label for="type">Department</label><select id="type"></select>
+    <div id="list"></div>
+    <div id="panel" hidden>
+    <button id="back">← All units</button>
+    <h2 id="title"></h2>
+    <select id="type" hidden></select>
     <label for="from">Value</label><input id="from" type="number" inputmode="decimal" value="1">
     <label for="fromUnit">From</label><select id="fromUnit"></select>
     <label for="toUnit">To</label><select id="toUnit"></select>
     <label>Result</label><div id="result"></div>
     <div class="row"><button id="swap">⇅ Swap</button><button id="save" class="eq">Save</button></div>
+    <div id="note"></div>
+    </div>
   </section>
   <section id="ageView" hidden>
     <label for="dob">Date of birth</label><input id="dob" type="date">
@@ -171,6 +184,7 @@
         row.textContent = text;
         row.onclick = () => { // reuse the answer
           const answer = text.split(' = ')[1].split(' ')[0];
+          if (!/^-?\d/.test(answer) || /Binary|Octal|Hexadecimal/.test(text)) return;
           display.value = answer; done = true; openTab('calc');
         };
         box.appendChild(row);
@@ -207,7 +221,11 @@
     Volume: { litre:1, ml:0.001, 'cubic m':1000, 'cubic cm':0.001, 'US gallon':3.785411784 },
     Speed: { 'm/s':1, 'km/h':1/3.6, mph:0.44704, knot:1852/3600 },
     Time: { second:1, minute:60, hour:3600, day:86400, week:604800, 'year (365 days)':31536000 },
-    Data: { byte:1, KB:1024, MB:1048576, GB:1073741824, TB:1099511627776, bit:0.125 }
+    Data: { byte:1, KB:1024, MB:1048576, GB:1073741824, TB:1099511627776, bit:0.125 },
+    Pressure: { pascal:1, kPa:1000, bar:100000, atm:101325, psi:6894.757293168, mmHg:133.322387415 },
+    Power: { watt:1, kilowatt:1000, megawatt:1000000, horsepower:745.69987158227, 'metric horsepower':735.49875 },
+    Currency: {},
+    'Number system': { Decimal:10, Binary:2, Octal:8, Hexadecimal:16 }
   };
 
   function convert(value, type, from, to) {
@@ -221,19 +239,94 @@
   const $ = id => document.getElementById(id);
   const options = (select, names) => { select.innerHTML = names.map(n => '<option>' + n + '</option>').join(''); };
 
-  function update() {
-    const text = $('from').value;
-    $('result').textContent = text === '' ? '' :
-      Number(convert(Number(text), $('type').value, $('fromUnit').value, $('toUnit').value).toPrecision(10)) + ' ' + $('toUnit').value;
+  // live exchange rates, saved for offline use
+  let money = null;
+  try { money = JSON.parse(localStorage.getItem('rates')); } catch (e) {}
+
+  async function loadRates() {
+    if (money && Date.now() - money.fetched < 3600000) return;
+    try {
+      const data = await (await fetch('https://open.er-api.com/v6/latest/USD')).json();
+      if (data.result !== 'success') return;
+      money = { rates: data.rates, date: data.time_last_update_utc.slice(0, 16), fetched: Date.now() };
+      try { localStorage.setItem('rates', JSON.stringify(money)); } catch (e) {}
+    } catch (e) {} // offline: keep the saved rates
   }
+
+  // convert between binary, octal, decimal and hexadecimal
+  function convertBase(text, from, to) {
+    const digits = { 2: /^[01]+$/, 8: /^[0-7]+$/, 10: /^\d+$/, 16: /^[0-9a-f]+$/i };
+    if (!digits[from].test(text)) return 'Invalid number';
+    const prefix = { 2: '0b', 8: '0o', 10: '', 16: '0x' };
+    return BigInt(prefix[from] + text).toString(to).toUpperCase();
+  }
+
+  function update() {
+    const type = $('type').value, text = $('from').value.trim();
+    const from = $('fromUnit').value, to = $('toUnit').value;
+    $('note').innerHTML = '';
+    if (type === 'Currency') {
+      $('note').innerHTML = (money ? 'Updated: ' + money.date + '<br>' : '') +
+        '<a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a>';
+    }
+    let result = '';
+    if (type === 'Currency' && !money) result = 'Connect to the internet to load rates';
+    else if (text !== '') {
+      if (type === 'Number system') {
+        result = convertBase(text, UNITS[type][from], UNITS[type][to]);
+        if (result !== 'Invalid number') result += ' ' + to;
+      }
+      else if (!Number.isFinite(Number(text))) result = 'Invalid number';
+      else if (type === 'Currency') result = Number((Number(text) / money.rates[from] * money.rates[to]).toFixed(4)) + ' ' + to;
+      else result = Number(convert(Number(text), type, from, to).toPrecision(10)) + ' ' + to;
+    }
+    $('result').textContent = result;
+  }
+
+  function unitNames(type) {
+    if (type !== 'Currency') return Object.keys(UNITS[type]);
+    return money ? Object.keys(money.rates) : ['INR', 'USD'];
+  }
+
   function changeType() {
-    const names = Object.keys(UNITS[$('type').value]);
+    const type = $('type').value, names = unitNames(type);
     options($('fromUnit'), names);
     options($('toUnit'), names);
     $('toUnit').selectedIndex = 1;
+    if (type === 'Currency') { $('fromUnit').value = 'USD'; $('toUnit').value = 'INR'; }
+    const isBase = type === 'Number system';
+    $('from').type = isBase ? 'text' : 'number';
+    $('from').inputMode = isBase ? 'text' : 'decimal';
+    $('from').value = isBase ? '10' : '1';
+    $('title').textContent = type;
     update();
   }
   options($('type'), Object.keys(UNITS));
+
+  // list of departments
+  const ICONS = { Currency:'💱', Length:'📏', Area:'⬛', Volume:'🧊', Weight:'⚖️', Temperature:'🌡️',
+    Speed:'🚀', Pressure:'⏲️', Power:'⚡', Time:'⏱️', Data:'💾', 'Number system':'🔢' };
+
+  function showList(show) {
+    $('list').hidden = !show;
+    $('panel').hidden = show;
+  }
+  for (const [name, icon] of Object.entries(ICONS)) {
+    const button = document.createElement('button');
+    button.textContent = icon + '  ' + name;
+    button.appendChild(document.createElement('span')).textContent = '›';
+    button.onclick = async () => {
+      $('type').value = name;
+      changeType();
+      showList(false);
+      if (name === 'Currency') {
+        await loadRates();
+        if ($('type').value === name) changeType();
+      }
+    };
+    $('list').appendChild(button);
+  }
+  $('back').onclick = () => showList(true);
   $('type').onchange = changeType;
   $('from').oninput = $('fromUnit').onchange = $('toUnit').onchange = update;
   $('swap').onclick = () => {
@@ -243,7 +336,7 @@
     update();
   };
   $('save').onclick = () => {
-    if ($('from').value === '') return;
+    if (!/^-?\d|^[0-9A-F]+ /.test($('result').textContent)) return;
     addHistory($('from').value + ' ' + $('fromUnit').value + ' = ' + $('result').textContent);
     $('save').textContent = 'Saved ✓';
     setTimeout(() => $('save').textContent = 'Save', 1000);
