@@ -263,9 +263,9 @@
     let next = addMonths(dob, years * 12);
     if (next < today) next = addMonths(dob, (years + 1) * 12);
     const left = days(today, next);
-    return years + ' saal ' + (months % 12) + ' mahine ' + days(addMonths(dob, months), today) + ' din\n' +
+    return years + ' year ' + (months % 12) + ' month ' + days(addMonths(dob, months), today) + ' day\n' +
       'Kul din: ' + days(dob, today) + '\n' +
-      (left === 0 && years > 0 ? 'Happy Birthday! 🎂' : 'Agla birthday: ' + (left || days(today, addMonths(dob, 12))) + ' din baad');
+      (left === 0 && years > 0 ? 'Happy Birthday! 🎂' : 'Next birthday: ' + (left || days(today, addMonths(dob, 12))) + ' din baad');
   }
 
   $('dob').oninput = () => {
@@ -273,7 +273,7 @@
     const now = new Date();
     $('age').textContent = y > 1900
       ? ageText(new Date(y, m - 1, d), new Date(now.getFullYear(), now.getMonth(), now.getDate()))
-      : 'Apni date of birth chuniye';
+      : 'Please choose of your birth date:';
   };
 
   changeType();
