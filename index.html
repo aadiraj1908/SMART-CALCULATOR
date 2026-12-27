@@ -95,7 +95,7 @@
   </section>
   <section id="ageView" hidden>
     <label for="dob">Date of birth</label><input id="dob" type="date">
-    <label>Aapki umar</label><div id="age">Apni date of birth chuniye</div>
+    <label>Your age</label><div id="age">Choose your date of birth</div>
   </section>
   <section id="histView" hidden>
     <div id="saved"></div>
@@ -105,7 +105,7 @@
 <script>
   const display = document.getElementById('display');
   const historyBox = document.getElementById('history');
-  let done = false; // true jab abhi jawab dikh raha ho
+  let done = false; // true while an answer is on screen
 
   function add(value) {
     const isOp = '+-*/%'.includes(value);
@@ -114,11 +114,11 @@
     let text = display.value;
 
     if (isOp) {
-      // do operator ek saath na aayein (5*-3 allowed hai)
+      // no two operators together (5*-3 is allowed)
       if (!(value === '-' && /[*\/%]$/.test(text))) text = text.replace(/[+\-*\/%]+$/, '');
       if (text === '' && value !== '-') return;
     }
-    // ek number mein ek hi point
+    // only one point in a number
     if (value === '.' && /\.\d*$/.test(text)) return;
 
     display.value = text + value;
@@ -128,7 +128,7 @@
     if (display.value === '' || display.value === 'Error') return;
     const expression = display.value;
     try {
-      // 007 jaise number ke aage ke zero hatao
+      // remove leading zeros, like 007
       const clean = expression.replace(/(^|[+\-*\/%])0+(?=\d)/g, '$1');
       const result = eval(clean);
       display.value = Number.isFinite(result) ? String(Number(result.toPrecision(12))) : 'Error';
@@ -158,7 +158,7 @@
     press(e.key);
   });
 
-  // history phone mein save hoti hai
+  // history is saved on this device
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem('history')) || []; } catch (e) {}
 
@@ -169,7 +169,7 @@
       for (const text of list) {
         const row = document.createElement('div');
         row.textContent = text;
-        row.onclick = () => { // jawab dobara use karo
+        row.onclick = () => { // reuse the answer
           const answer = text.split(' = ')[1].split(' ')[0];
           display.value = answer; done = true; openTab('calc');
         };
@@ -186,7 +186,7 @@
   }
 
   document.getElementById('clear').onclick = () => {
-    if (!confirm('Poori history mitani hai?')) return;
+    if (!confirm('Delete all history?')) return;
     saved = [];
     try { localStorage.removeItem('history'); } catch (e) {}
     showHistory();
@@ -198,7 +198,7 @@
   }
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openTab(b.dataset.tab));
 
-  // har unit = kitne base unit
+  // value of each unit in the base unit
   const UNITS = {
     Length: { m:1, km:1000, cm:0.01, mm:0.001, inch:0.0254, foot:0.3048, yard:0.9144, mile:1609.344 },
     Weight: { kg:1, g:0.001, mg:0.000001, quintal:100, tonne:1000, pound:0.45359237, ounce:0.028349523125 },
@@ -248,24 +248,24 @@
     $('save').textContent = 'Saved ✓';
     setTimeout(() => $('save').textContent = 'Save', 1000);
   };
-  // date of birth se umar
-  function addMonths(date, n) { // 31 tareekh wale mahine bhi sambhalo
+  // age from date of birth
+  function addMonths(date, n) { // handles short months
     const last = new Date(date.getFullYear(), date.getMonth() + n + 1, 0).getDate();
     return new Date(date.getFullYear(), date.getMonth() + n, Math.min(date.getDate(), last));
   }
   const days = (a, b) => Math.round((b - a) / 86400000);
 
   function ageText(dob, today) {
-    if (dob > today) return 'Sahi date chuniye';
+    if (dob > today) return 'Choose a valid date';
     let months = (today.getFullYear() - dob.getFullYear()) * 12 + today.getMonth() - dob.getMonth();
     if (addMonths(dob, months) > today) months--;
     const years = Math.floor(months / 12);
     let next = addMonths(dob, years * 12);
     if (next < today) next = addMonths(dob, (years + 1) * 12);
     const left = days(today, next);
-    return years + ' year ' + (months % 12) + ' month ' + days(addMonths(dob, months), today) + ' day\n' +
-      'Kul din: ' + days(dob, today) + '\n' +
-      (left === 0 && years > 0 ? 'Happy Birthday! 🎂' : 'Next birthday: ' + (left || days(today, addMonths(dob, 12))) + ' din baad');
+    return years + ' years ' + (months % 12) + ' months ' + days(addMonths(dob, months), today) + ' days\n' +
+      'Total days: ' + days(dob, today) + '\n' +
+      (left === 0 && years > 0 ? 'Happy Birthday! 🎂' : 'Next birthday in ' + (left || days(today, addMonths(dob, 12))) + ' days');
   }
 
   $('dob').oninput = () => {
@@ -273,13 +273,13 @@
     const now = new Date();
     $('age').textContent = y > 1900
       ? ageText(new Date(y, m - 1, d), new Date(now.getFullYear(), now.getMonth(), now.getDate()))
-      : 'Please choose of your birth date:';
+      : 'Choose your date of birth';
   };
 
   changeType();
   showHistory();
 
-  // theme yaad rakho
+  // remember the theme
   try { if (localStorage.getItem('theme') === 'light') document.body.classList.add('light'); } catch (e) {}
   document.getElementById('theme').addEventListener('click', e => {
     const light = document.body.classList.toggle('light');
