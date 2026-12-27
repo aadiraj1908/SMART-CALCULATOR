@@ -60,13 +60,44 @@
     .buttons { grid-auto-rows:10dvh; }
     #saved { max-height:65dvh; }
   }
+
+  /* modern look */
+  :root { --bg:#0b0b12; --card:#12121c; --text:#f5f5fa; --btn:#1f1f2e; --op:#7c5cff; }
+  body.light { --bg:#dfe1ea; --card:#f7f7fb; --text:#171723; --btn:#ffffff; }
+  body { background:var(--bg); -webkit-tap-highlight-color:transparent; }
+  .calc { display:flex; flex-direction:column; min-height:720px; border-radius:32px;
+          background:radial-gradient(circle at 100% 0, color-mix(in srgb, var(--op) 28%, transparent), transparent 55%), var(--card); }
+  button { border-radius:20px; transition:transform .08s, background .2s; }
+  .top > div { display:flex; gap:6px; flex-shrink:0; }
+  .top button, #theme { font-size:17px; width:40px; height:40px; padding:0; border-radius:50%; }
+  h1 { font-size:20px; letter-spacing:.3px; }
+  #calcView { flex:1; }
+  #history { flex:1; }
+  #display { font-size:56px; font-weight:300; }
+  .buttons button { border-radius:999px; font-size:26px; }
+  .buttons .op { background:color-mix(in srgb, var(--op) 25%, var(--btn)); color:var(--text); }
+  .buttons .del { background:var(--btn); color:#ff6b81; }
+  .buttons .eq, #save.eq { background:linear-gradient(135deg, var(--op), color-mix(in srgb, var(--op) 55%, #ff5ca8)); color:#fff; }
+  .tabs { order:10; margin:auto 0 0; padding:10px 0 4px; gap:4px; position:sticky; bottom:0; background:var(--card); }
+  .tabs button { font-size:13px; background:transparent; padding:10px 0; border-radius:999px; }
+  .tabs button.on { background:color-mix(in srgb, var(--op) 35%, transparent); color:var(--text); font-weight:600; }
+  select, #from, #result, #dob, #age { border-radius:18px; }
+  #list button { border-radius:18px; }
+  @media (max-width:600px) {
+    .calc { min-height:100dvh; border-radius:0; }
+    .buttons { grid-auto-rows:min(10dvh, 21vw); }
+  }
 </style>
 </head>
 <body>
 <main class="calc">
   <div class="top">
     <h1>Smart Calculator</h1>
-    <button id="theme" aria-label="Change theme">🌓</button>
+    <div>
+      <button id="share" aria-label="Share app">📤</button>
+      <button id="color" aria-label="Change colour">🎨</button>
+      <button id="theme" aria-label="Change theme">🌓</button>
+    </div>
   </div>
   <nav class="tabs">
     <button class="on" data-tab="calc">Calculator</button>
@@ -368,6 +399,30 @@
       ? ageText(new Date(y, m - 1, d), new Date(now.getFullYear(), now.getMonth(), now.getDate()))
       : 'Choose your date of birth';
   };
+
+  // accent colour, remembered on this device
+  const COLORS = ['#7c5cff', '#0ea5e9', '#10b981', '#f97316', '#ec4899'];
+  let color = 0;
+  try { color = Number(localStorage.getItem('color')) || 0; } catch (e) {}
+  const applyColor = () => document.documentElement.style.setProperty('--op', COLORS[color % COLORS.length]);
+  applyColor();
+  $('color').onclick = () => {
+    color = (color + 1) % COLORS.length;
+    applyColor();
+    try { localStorage.setItem('color', color); } catch (e) {}
+  };
+
+  // share the app link
+  $('share').onclick = async () => {
+    const url = 'https://aadiraj1908.github.io/SMART-CALCULATOR/';
+    try {
+      if (navigator.share) await navigator.share({ title: 'Smart Calculator', url });
+      else { await navigator.clipboard.writeText(url); alert('Link copied'); }
+    } catch (e) {} // share cancelled
+  };
+
+  // short vibration on key press
+  document.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', () => navigator.vibrate && navigator.vibrate(10)));
 
   changeType();
   showHistory();
