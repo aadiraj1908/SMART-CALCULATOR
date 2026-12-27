@@ -27,7 +27,15 @@
   .op { background:var(--op); color:#fff; }
   .eq { background:var(--eq); color:#fff; }
   .del { background:var(--del); color:#fff; }
-  #theme { font-size:18px; padding:6px 10px; }
+  #theme { font-size:18px; padding:6px 10px; }  @media (max-width: 600px) {
+    body { padding:0; min-height:100dvh; align-items:stretch; }
+    .calc { max-width:none; border-radius:0; box-shadow:none; display:flex; flex-direction:column; }
+    #history { flex:1; height:auto; }
+    #display { font-size:56px; }
+    .buttons { grid-auto-rows:11dvh; }
+    .buttons button { font-size:28px; }
+  }
+  
 </style>
 </head>
 <body>
